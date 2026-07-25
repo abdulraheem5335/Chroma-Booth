@@ -1,5 +1,7 @@
 # Chroma Booth
 
+![Chroma Booth preview](screenshots/app-preview.png)
+
 A single-page, fully client-side camera effects app built with plain HTML, CSS, vanilla JavaScript, and OpenCV.js from the official OpenCV CDN.
 
 It runs entirely in the browser, needs no backend, no API keys, no npm install, and no build step. That makes it a good fit for free static hosting such as GitHub Pages.
