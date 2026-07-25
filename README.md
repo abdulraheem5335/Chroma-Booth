@@ -31,12 +31,15 @@ It runs entirely in the browser, needs no backend, no API keys, no npm install, 
 | Sharpen       | Blend amount between original and fully sharpened                       |
 | Pencil Sketch | Shading softness (blur size feeding the dodge blend)                    |
 | Cartoonify    | Edge sensitivity and bilateral-filter smoothing strength                |
+| ASCII Render  | Character cell size — higher intensity means smaller cells, more detail |
 | Neon Edges    | Edge sensitivity of the cyan Canny outline                              |
 | Pixelate      | Mosaic block size                                                       |
 | Light Trail   | How slowly the ghost trail decays between frames                        |
 | VHS Glitch    | RGB channel-shift distance and noise amount                             |
 
 Light Trail is the one filter with memory: it blends each new frame into a persistent accumulator `Mat` instead of transforming the current frame in isolation, so motion leaves a fading trail behind it. The accumulator lives in `state.trailAccumulator` and is freed when the camera stops.
+
+ASCII Render is the one filter that skips OpenCV entirely. It samples the frame onto a tiny offscreen canvas (letting the browser's own image downscaling average each cell), then draws one colored monospace character per cell straight onto the output canvas with the 2D Canvas API instead of a `cv.Mat`.
 
 ## File structure
 

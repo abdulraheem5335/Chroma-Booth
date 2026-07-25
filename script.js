@@ -23,11 +23,21 @@ const FILTERS = {
     sharpen: "Sharpen",
     pencilSketch: "Pencil Sketch",
     cartoonify: "Cartoonify",
+    ascii: "ASCII Render",
     neonEdges: "Neon Edges",
     pixelate: "Pixelate",
     lightTrail: "Light Trail",
     vhsGlitch: "VHS Glitch",
 };
+
+// ASCII Render is the one filter that skips the OpenCV Mat pipeline
+// entirely and draws text glyphs straight onto the output canvas.
+const ASCII_RAMP = " .:-=+*#%@"; // sparsest (darkest) to densest (brightest)
+const ASCII_MIN_CELL = 10; // px, at full intensity (finest detail)
+const ASCII_MAX_CELL = 22; // px, at zero intensity (coarsest, fastest)
+const ASCII_CHAR_ASPECT = 0.62; // typical monospace glyph width/height ratio
+const ASCII_FONT_FAMILY =
+    'ui-monospace, "SFMono-Regular", "JetBrains Mono", Consolas, "Liberation Mono", monospace';
 
 // Explicit sepia color transform matrix.
 // Each output channel is a weighted mix of the input RGB channels.
@@ -68,6 +78,7 @@ const state = {
     },
     loggedFilterError: false,
     trailAccumulator: null,
+    asciiSampleCanvas: null,
 };
 
 function setStatus(message) {
@@ -506,6 +517,56 @@ function updateFpsReadout(timestamp) {
     }
 }
 
+// Samples the source frame onto a tiny offscreen canvas (letting the browser's
+// own downscale do the per-cell averaging), then draws one glyph per cell onto
+// the output canvas, colored from that cell's sampled RGB. No cv.Mat involved.
+function renderAsciiFrame(intensity) {
+    const cellSize = Math.round(ASCII_MAX_CELL - ((ASCII_MAX_CELL - ASCII_MIN_CELL) * intensity) / 100);
+    const stepX = Math.max(1, Math.round(cellSize * ASCII_CHAR_ASPECT));
+    const stepY = cellSize;
+    const cols = Math.max(1, Math.floor(outputCanvas.width / stepX));
+    const rows = Math.max(1, Math.floor(outputCanvas.height / stepY));
+
+    if (!state.asciiSampleCanvas) {
+        state.asciiSampleCanvas = document.createElement("canvas");
+    }
+    const sampleCanvas = state.asciiSampleCanvas;
+    if (sampleCanvas.width !== cols || sampleCanvas.height !== rows) {
+        sampleCanvas.width = cols;
+        sampleCanvas.height = rows;
+    }
+
+    const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
+    sampleContext.drawImage(sourceCanvas, 0, 0, sourceCanvas.width, sourceCanvas.height, 0, 0, cols, rows);
+    const { data } = sampleContext.getImageData(0, 0, cols, rows);
+
+    const outputContext = outputCanvas.getContext("2d");
+    outputContext.fillStyle = "#000";
+    outputContext.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+    outputContext.font = `${cellSize}px ${ASCII_FONT_FAMILY}`;
+    outputContext.textBaseline = "top";
+
+    for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+            const pixelIndex = (row * cols + col) * 4;
+            const r = data[pixelIndex];
+            const g = data[pixelIndex + 1];
+            const b = data[pixelIndex + 2];
+            const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+            const char = ASCII_RAMP[Math.floor((luminance / 255) * (ASCII_RAMP.length - 1))];
+            if (char === " ") {
+                continue;
+            }
+
+            const boostedR = Math.min(255, r * 1.15 + 10);
+            const boostedG = Math.min(255, g * 1.15 + 10);
+            const boostedB = Math.min(255, b * 1.15 + 10);
+            outputContext.fillStyle = `rgb(${boostedR}, ${boostedG}, ${boostedB})`;
+            outputContext.fillText(char, col * stepX, row * stepY);
+        }
+    }
+}
+
 function renderFrame(timestamp) {
     state.animationFrameId = window.requestAnimationFrame(renderFrame);
 
@@ -522,6 +583,21 @@ function renderFrame(timestamp) {
     if (state.comparing) {
         const compareContext = compareCanvas.getContext("2d");
         compareContext.drawImage(video, 0, 0, compareCanvas.width, compareCanvas.height);
+    }
+
+    if (state.activeFilter === "ascii") {
+        try {
+            renderAsciiFrame(state.intensity);
+            state.loggedFilterError = false;
+        } catch (error) {
+            if (!state.loggedFilterError) {
+                console.error("ASCII render failed, showing raw frame instead.", error);
+                setStatus("ASCII render hit an error — showing the raw frame. See console for details.");
+                state.loggedFilterError = true;
+            }
+            outputCanvas.getContext("2d").drawImage(sourceCanvas, 0, 0);
+        }
+        return;
     }
 
     const matsToDelete = [];
