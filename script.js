@@ -13,6 +13,11 @@ const statusText = document.getElementById("statusText");
 const fpsReadout = document.getElementById("fpsReadout");
 const filterButtons = Array.from(document.querySelectorAll("[data-filter]"));
 
+// Matches the CSS mobile-app-shell breakpoint (style.css). Below this width
+// the viewfinder is full-bleed and cover-crops whatever the camera provides,
+// so script.js must not fight that with an inline aspect-ratio override.
+const mobileLayoutQuery = window.matchMedia("(max-width: 640px)");
+
 const FILTERS = {
     original: "Original",
     grayscale: "Grayscale",
@@ -115,10 +120,20 @@ function ensureCanvasesMatchVideo() {
         }
     });
 
-    // Match the preview box to the camera's real aspect ratio instead of a
-    // hardcoded landscape shape — phone cameras usually deliver portrait
-    // frames, and a fixed 4:3 box combined with object-fit: cover would crop
-    // most of the frame away.
+    if (mobileLayoutQuery.matches) {
+        // Mobile app shell: the viewfinder fills the available screen space
+        // and object-fit: cover crops to it, exactly like a native camera
+        // app — so any inline ratio from a previous (desktop) layout must be
+        // cleared, letting the CSS `aspect-ratio: auto` rule take over.
+        if (viewfinder.style.aspectRatio) {
+            viewfinder.style.aspectRatio = "";
+        }
+        return;
+    }
+
+    // Desktop/tablet boxed preview: match the box to the camera's real aspect
+    // ratio instead of a hardcoded landscape shape, so a portrait stream
+    // isn't crammed into (and cropped by) a fixed 4:3 container.
     const aspectRatio = `${width} / ${height}`;
     if (viewfinder.style.aspectRatio !== aspectRatio) {
         viewfinder.style.aspectRatio = aspectRatio;
