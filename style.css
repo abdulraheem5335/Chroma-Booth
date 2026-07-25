@@ -120,6 +120,9 @@ h1 {
 .viewfinder {
     position: relative;
     aspect-ratio: 4 / 3;
+    /* Overridden by script.js once the real camera stream reports its
+       dimensions — phones typically deliver a portrait aspect ratio. */
+    max-height: 75vh;
     overflow: hidden;
     border-radius: var(--radius-md);
     background: #030405;
@@ -628,6 +631,29 @@ h2 {
     .status-row {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .marquee-plaque {
+        max-width: 100%;
+    }
+
+    h1 {
+        font-size: clamp(1.5rem, 8vw, 2.2rem);
+    }
+
+    .viewfinder-card {
+        padding: 0.6rem;
+    }
+
+    .viewfinder {
+        /* Portrait phone streams get tall fast; cap it so the control deck
+           below isn't pushed far off-screen. */
+        max-height: 58vh;
+    }
+
+    .corner {
+        width: 16px;
+        height: 16px;
     }
 }
 

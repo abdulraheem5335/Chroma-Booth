@@ -103,6 +103,15 @@ function ensureCanvasesMatchVideo() {
             canvas.height = height;
         }
     });
+
+    // Match the preview box to the camera's real aspect ratio instead of a
+    // hardcoded landscape shape — phone cameras usually deliver portrait
+    // frames, and a fixed 4:3 box combined with object-fit: cover would crop
+    // most of the frame away.
+    const aspectRatio = `${width} / ${height}`;
+    if (viewfinder.style.aspectRatio !== aspectRatio) {
+        viewfinder.style.aspectRatio = aspectRatio;
+    }
 }
 
 function createKernel(values) {
@@ -551,8 +560,11 @@ async function startCamera() {
             audio: false,
             video: {
                 facingMode: "user",
-                width: { ideal: 640 },
-                height: { ideal: 480 },
+                // Equal ideal width/height avoids biasing the browser toward a
+                // landscape stream — phones will still return their natural
+                // portrait frame, which the viewfinder now adapts to.
+                width: { ideal: 720 },
+                height: { ideal: 720 },
             },
         };
 
